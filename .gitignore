@@ -147,3 +147,11 @@ workspace/ping.txt
 *.bak
 workspace/jarvis_voice/tts_model_ruslan/
 Usersshyri.openjarvisconfig.toml
+
+# Local debug screenshots, backups & logs
+workspace/last_screen_*.jpg
+*.bak*
+*.broken_snapshot
+
+# Local backups, debug screenshots & logs
+*.tmp

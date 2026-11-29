@@ -19,6 +19,11 @@ class JarvisTTS:
     _espeak_initialized = False
     _init_lock = threading.Lock()
 
+    # Точечные замены проблемных слов/форм перед фонетизацией (при необходимости)
+    WORD_FIXES: dict[str, str] = {
+        # Пример: "восьмого": "восьмо́го",
+    }
+
     def __init__(
         self,
         model_dir: str | Path = "workspace/jarvis_voice/tts_model",
@@ -74,6 +79,16 @@ class JarvisTTS:
         text = re.sub(r"\s+", " ", text).strip()
         return text
 
+    @classmethod
+    def _normalize_text_for_speech(cls, text: str) -> str:
+        """Подготавливает текст для espeak/phonemizer: чистит разметку и правит проблемные формы."""
+        cleaned = cls._clean_text(text)
+        for src, dst in cls.WORD_FIXES.items():
+            cleaned = re.sub(
+                rf"\b{re.escape(src)}\b", dst, cleaned, flags=re.IGNORECASE
+            )
+        return cleaned
+
     @staticmethod
     def _split_sentences(text: str) -> list[str]:
         """Разбивает текст на предложения для корректных интонационных пауз."""
@@ -84,7 +99,7 @@ class JarvisTTS:
         self, text: str, speed: Optional[float] = None, sid: int = 0
     ) -> bytes:
         """Генерирует WAV-поток в памяти (bytes) без записи на диск."""
-        cleaned = self._clean_text(text)
+        cleaned = self._normalize_text_for_speech(text)
         if not cleaned:
             return b""
 

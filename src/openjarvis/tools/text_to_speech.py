@@ -42,7 +42,7 @@ class TextToSpeechTool(BaseTool):
                     "backend": {
                         "type": "string",
                         "description": (
-                            "TTS backend (cartesia, elevenlabs, kokoro, openai_tts)."
+                            "TTS backend (ruslan, cartesia, elevenlabs, kokoro, openai_tts). Leave empty for ruslan. Leave empty to use configured default."
                         ),
                     },
                     "output_dir": {
@@ -78,7 +78,7 @@ class TextToSpeechTool(BaseTool):
                     voice_id = getattr(speech, "voice_id", "") or ""
             except Exception:
                 pass
-        backend_key = backend_key or "cartesia"
+        backend_key = backend_key or "ruslan"
         _ALIASES = {"openai": "openai_tts"}
         backend_key = _ALIASES.get(backend_key, backend_key)
         output_dir = params.get("output_dir", "")

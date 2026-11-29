@@ -1,0 +1,24 @@
+{
+  "project": "OpenJarvis",
+  "repository": "https://github.com/open-jarvis/OpenJarvis",
+  "sources_reference": {
+    "adjectives": "adjectives.txt",
+    "nouns": "nouns.txt",
+    "workspace_context": "JARVIS SYSTEMS"
+  },
+  "stress_marking_conventions": {
+    "apostrophe": "' placed after the stressed vowel/syllable in source wordlists",
+    "yo_letter": "ё inherently stressed in Russian"
+  },
+  "target_integration": {
+    "agent_name": "JARVIS",
+    "local_runtime_paths": [
+      "C:\\AgentJarvis",
+      "G:\\AgentJarvis"
+    ],
+    "config_path": "~/.openjarvis/config.toml",
+    "notes": "Populate with parsed entries from adjectives.txt and nouns.txt once exact schema or word pairs are provided."
+  },
+  "adjectives": [],
+  "nouns": []
+}

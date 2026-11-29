@@ -30,6 +30,7 @@ _BUILTIN_TOOL_MODULES = (
     "http_request",
     "docker_shell_exec",
     "shell_exec",
+    "windows_control",
     "memory_manage",
     "user_profile_manage",
     "skill_manage",
@@ -42,6 +43,7 @@ _BUILTIN_TOOL_MODULES = (
     "audio_tool",
     "knowledge_tools",
     "text_to_speech",
+    "screen_vision",
     "digest_collect",
     "scan_chunks",
     "knowledge_sql",
@@ -59,3 +61,5 @@ for _name in _BUILTIN_TOOL_MODULES:
         logger.debug("Optional tool %s not loaded: %s", _name, _exc)
 
 __all__ = ["BaseTool", "ToolExecutor", "ToolSpec"]
+
+from openjarvis.tools.desktop_control import DesktopControlTool  # noqa: E402, F401

@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JARVIS Arc HUD</title>
+  <style>
+    :root {
+      --hud-accent: #38bdf8;
+      --hud-core: #e0f2fe;
+      --hud-glow: rgba(56, 189, 248, 0.5);
+      --hud-ring: rgba(125, 211, 252, 0.35);
+      --panel-bg: rgba(8, 16, 30, 0.9);
+      --panel-border: rgba(125, 211, 252, 0.28);
+      --backdrop-disc: rgba(6, 12, 24, 0.72);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --pulse-speed: 3.2s;
+      --spin-speed: 14s;
+      --audio-level: 0;
+      --max-sub-h: 680px;
+      --reactor-opacity: 1;
+    }
+
+    body[data-state="idle"] {
+      --hud-accent: #38bdf8;
+      --hud-core: #e0f2fe;
+      --hud-glow: rgba(56, 189, 248, 0.45);
+      --hud-ring: rgba(125, 211, 252, 0.3);
+      --pulse-speed: 3.6s;
+      --spin-speed: 18s;
+      --reactor-opacity: 1;
+    }
+
+    body[data-state="listening"] {
+      --hud-accent: #22d3ee;
+      --hud-core: #cffafe;
+      --hud-glow: rgba(34, 211, 238, 0.72);
+      --hud-ring: rgba(103, 232, 249, 0.55);
+      --pulse-speed: 1.2s;
+      --spin-speed: 7s;
+      --reactor-opacity: 1;
+    }
+
+    body[data-state="thinking"] {
+      --hud-accent: #a78bfa;
+      --hud-core: #ede9fe;
+      --hud-glow: rgba(167, 139, 250, 0.7);
+      --hud-ring: rgba(196, 181, 253, 0.5);
+      --pulse-speed: 1.5s;
+      --spin-speed: 3.2s;
+      --reactor-opacity: 1;
+    }
+
+    body[data-state="speaking"] {
+      --hud-accent: #38bdf8;
+      --hud-core: #ffffff;
+      --hud-glow: rgba(56, 189, 248, 0.85);
+      --hud-ring: rgba(186, 230, 253, 0.65);
+      --pulse-speed: 0.75s;
+      --spin-speed: 5s;
+      --reactor-opacity: 1;
+    }
+
+    body[data-state="executing"] {
+      --hud-accent: #f59e0b;
+      --hud-core: #fef3c7;
+      --hud-glow: rgba(245, 158, 11, 0.72);
+      --hud-ring: rgba(252, 211, 77, 0.52);
+      --pulse-speed: 1.1s;
+      --spin-speed: 4s;
+      --reactor-opacity: 1;
+    }
+
+    /* Приглушённый красный режим «Микрофон выключен» */
+    body[data-state="muted"] {
+      --hud-accent: #dc2626;
+      --hud-core: #fca5a5;
+      --hud-glow: rgba(220, 38, 38, 0.28);
+      --hud-ring: rgba(248, 113, 113, 0.24);
+      --panel-border: rgba(248, 113, 113, 0.32);
+      --pulse-speed: 4.8s;
+      --spin-speed: 48s;
+      --reactor-opacity: 0.74;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      overflow: hidden !important;
+      overscroll-behavior: none;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    *::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+
+    .hud-root {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 14px;
+      padding: 16px 24px 20px;
+      overflow: hidden;
+    }
+
+    /* Контейнер круглого Arc Reactor */
+    .reactor-wrap {
+      position: relative;
+      flex: 0 0 auto;
+      width: 184px;
+      height: 184px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      cursor: pointer;
+      opacity: var(--reactor-opacity);
+      background: radial-gradient(
+        circle,
+        var(--backdrop-disc) 0%,
+        rgba(6, 12, 24, 0.45) 62%,
+        transparent 72%
+      );
+      filter: drop-shadow(0 0 18px var(--hud-glow));
+      transition: filter 0.35s ease, opacity 0.35s ease, transform 0.15s ease;
+    }
+
+    .reactor-wrap:active {
+      transform: scale(0.96);
+    }
+
+    .ring {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .ring-outer {
+      width: 96%;
+      height: 96%;
+      border: 2px dashed var(--hud-ring);
+      animation: spin var(--spin-speed) linear infinite;
+    }
+
+    .ring-mid {
+      width: 74%;
+      height: 74%;
+      border: 2px solid transparent;
+      border-top-color: var(--hud-accent);
+      border-bottom-color: var(--hud-accent);
+      animation: spin-reverse calc(var(--spin-speed) * 0.7) linear infinite;
+    }
+
+    .ring-inner {
+      width: 52%;
+      height: 52%;
+      border: 1.5px solid var(--hud-ring);
+      background: radial-gradient(
+        circle,
+        rgba(56, 189, 248, 0.14) 0%,
+        rgba(7, 15, 28, 0.82) 80%
+      );
+      animation: pulse var(--pulse-speed) ease-in-out infinite;
+    }
+
+    .segments {
+      position: absolute;
+      width: 85%;
+      height: 85%;
+      border-radius: 50%;
+      background: conic-gradient(
+        from 0deg,
+        var(--hud-accent) 0deg 24deg,
+        transparent 24deg 60deg,
+        var(--hud-accent) 60deg 84deg,
+        transparent 84deg 120deg,
+        var(--hud-accent) 120deg 144deg,
+        transparent 144deg 180deg,
+        var(--hud-accent) 180deg 204deg,
+        transparent 204deg 240deg,
+        var(--hud-accent) 240deg 264deg,
+        transparent 264deg 300deg,
+        var(--hud-accent) 300deg 324deg,
+        transparent 324deg 360deg
+      );
+      -webkit-mask: radial-gradient(
+        farthest-side,
+        transparent calc(100% - 5px),
+        #000 calc(100% - 4px)
+      );
+      mask: radial-gradient(
+        farthest-side,
+        transparent calc(100% - 5px),
+        #000 calc(100% - 4px)
+      );
+      opacity: 0.6;
+      animation: spin calc(var(--spin-speed) * 1.4) linear infinite;
+    }
+
+    .core {
+      position: relative;
+      width: 32%;
+      height: 32%;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        var(--hud-core) 0%,
+        var(--hud-accent) 65%,
+        rgba(2, 132, 199, 0.35) 100%
+      );
+      box-shadow: 0 0 22px var(--hud-glow), inset 0 0 8px #ffffff;
+      transform: scale(calc(1 + var(--audio-level, 0) * 0.25));
+      transition: transform 0.08s ease-out, background 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    /* Бейдж текущего состояния */
+    .status-pill {
+      position: relative;
+      z-index: 2;
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 15px;
+      border-radius: 999px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--hud-core);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.3s ease, color 0.3s ease;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--hud-accent);
+      box-shadow: 0 0 8px var(--hud-accent);
+      animation: pulse var(--pulse-speed) ease-in-out infinite;
+    }
+
+    /* Плашка субтитров */
+    .subtitles-box {
+      position: relative;
+      z-index: 2;
+      flex: 0 0 auto;
+      width: fit-content;
+      min-width: 180px;
+      max-width: 100%;
+      min-height: 44px;
+      max-height: var(--max-sub-h);
+      height: auto;
+      padding: 12px 22px;
+      border-radius: 14px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      text-align: center;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+      user-select: text;
+    }
+
+    .subtitles-text {
+      width: 100%;
+      font-size: 14.5px;
+      line-height: 1.48;
+      color: var(--text-main);
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .subtitles-text.placeholder {
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes spin-reverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(0.97); opacity: 0.85; }
+      50% { transform: scale(1.04); opacity: 1; }
+    }
+  </style>
+</head>
+<body data-state="idle">
+  <div class="hud-root" id="hudRoot">
+    <div
+      class="reactor-wrap"
+      id="reactorBtn"
+      title="Нажмите для аппаратного включения/отключения микрофона"
+    >
+      <div class="ring ring-outer"></div>
+      <div class="segments"></div>
+      <div class="ring ring-mid"></div>
+      <div class="ring ring-inner"></div>
+      <div class="core" id="reactorCore"></div>
+    </div>
+
+    <div class="status-pill">
+      <span class="status-dot"></span>
+      <span id="statusLabel">Ожидание</span>
+    </div>
+
+    <div class="subtitles-box" id="subtitlesBox">
+      <div id="subtitleText" class="subtitles-text placeholder">
+        Живые субтитры появятся здесь...
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STATE_LABELS = {
+      idle: "Ожидание",
+      listening: "Слушаю",
+      thinking: "Думаю",
+      speaking: "Говорю",
+      executing: "Выполняю",
+      muted: "Микрофон выключен",
+    };
+
+    const STATE_ALIASES = {
+      idle: "idle",
+      ожидание: "idle",
+      listening: "listening",
+      слушаю: "listening",
+      thinking: "thinking",
+      думаю: "thinking",
+      speaking: "speaking",
+      говорю: "speaking",
+      executing: "executing",
+      выполняю: "executing",
+      muted: "muted",
+      тишина: "muted",
+      "микрофон выключен": "muted",
+    };
+
+    const hudRootEl = document.getElementById("hudRoot");
+    const subtitlesBoxEl = document.getElementById("subtitlesBox");
+    const statusLabelEl = document.getElementById("statusLabel");
+    const subtitleEl = document.getElementById("subtitleText");
+    const reactorBtnEl = document.getElementById("reactorBtn");
+    let fadeTimer = null;
+
+    function updateMaxSubtitleHeight() {
+      const availH = (window.screen && window.screen.availHeight) || window.innerHeight || 1080;
+      const maxWinH = Math.max(360, Math.floor(availH * 0.93));
+      const maxSubH = Math.max(120, maxWinH - 285);
+      document.documentElement.style.setProperty("--max-sub-h", `${maxSubH}px`);
+    }
+
+    function syncWindowHeight() {
+      updateMaxSubtitleHeight();
+      const children = Array.from(hudRootEl.children);
+      const contentSum = children.reduce(
+        (acc, el) => acc + el.getBoundingClientRect().height,
+        0
+      );
+      const gaps = Math.max(0, children.length - 1) * 14;
+      const totalHeight = Math.ceil(contentSum + gaps + 42);
+
+      if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
+        window.__TAURI__.core.invoke("hud_resize_hint", {
+          height: totalHeight,
+        }).catch(() => {});
+      }
+    }
+
+    function setState(rawState, customLabel = "") {
+      const key = String(rawState || "idle").trim().toLowerCase();
+      const normalized = STATE_ALIASES[key] || "idle";
+      document.body.setAttribute("data-state", normalized);
+      statusLabelEl.textContent = customLabel || STATE_LABELS[normalized];
+
+      if (normalized !== "speaking") {
+        setAudioLevel(0);
+      }
+      requestAnimationFrame(syncWindowHeight);
+    }
+
+    function setAudioLevel(level) {
+      const clamped = Math.max(0, Math.min(1, Number(level) || 0));
+      document.documentElement.style.setProperty("--audio-level", clamped.toFixed(3));
+    }
+
+    function setSubtitle(text, { append = false, autoHideMs = 0 } = {}) {
+      if (fadeTimer) {
+        clearTimeout(fadeTimer);
+        fadeTimer = null;
+      }
+
+      const incoming = String(text ?? "");
+      if (!incoming.trim() && !append) {
+        subtitleEl.dataset.raw = "";
+        subtitleEl.textContent = "Живые субтитры появятся здесь...";
+        subtitleEl.classList.add("placeholder");
+        subtitlesBoxEl.scrollTop = 0;
+        requestAnimationFrame(syncWindowHeight);
+        return;
+      }
+
+      subtitleEl.classList.remove("placeholder");
+      if (append) {
+        const current = subtitleEl.dataset.raw || "";
+        const next = current + incoming;
+        subtitleEl.dataset.raw = next;
+        subtitleEl.textContent = next;
+      } else {
+        subtitleEl.dataset.raw = incoming;
+        subtitleEl.textContent = incoming;
+      }
+
+      subtitlesBoxEl.scrollTop = subtitlesBoxEl.scrollHeight;
+      requestAnimationFrame(syncWindowHeight);
+
+      if (autoHideMs > 0) {
+        fadeTimer = setTimeout(() => {
+          subtitleEl.dataset.raw = "";
+          subtitleEl.textContent = "Живые субтитры появятся здесь...";
+          subtitleEl.classList.add("placeholder");
+          subtitlesBoxEl.scrollTop = 0;
+          requestAnimationFrame(syncWindowHeight);
+        }, autoHideMs);
+      }
+    }
+
+    function handleHudPayload(payload) {
+      if (!payload || typeof payload !== "object") return;
+      if (payload.state !== undefined) {
+        setState(payload.state, payload.label || "");
+      }
+      if (payload.audioLevel !== undefined) {
+        setAudioLevel(payload.audioLevel);
+      }
+      if (payload.appendSubtitle !== undefined) {
+        setSubtitle(payload.appendSubtitle, {
+          append: true,
+          autoHideMs: payload.autoHideMs || 0,
+        });
+      } else if (payload.subtitle !== undefined) {
+        setSubtitle(payload.subtitle, {
+          append: false,
+          autoHideMs: payload.autoHideMs || 0,
+        });
+      }
+    }
+
+    function toggleHardwareMic() {
+      fetch("http://127.0.0.1:8765/mic/toggle", { method: "POST" }).catch(() => {});
+    }
+
+    reactorBtnEl.addEventListener("click", toggleHardwareMic);
+
+    updateMaxSubtitleHeight();
+
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => syncWindowHeight());
+      ro.observe(subtitlesBoxEl);
+    }
+
+    window.addEventListener("message", (event) => {
+      handleHudPayload(event.data);
+    });
+
+    window.JarvisHUD = {
+      setState,
+      setSubtitle,
+      setAudioLevel,
+      update: handleHudPayload,
+      toggleMic: toggleHardwareMic,
+    };
+
+    if (window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen) {
+      window.__TAURI__.event.listen("jarvis:hud", (event) => {
+        handleHudPayload(event.payload);
+      });
+    }
+
+    function connectHudStream(url = "http://127.0.0.1:8765/events") {
+      let es = null;
+      try {
+        es = new EventSource(url);
+      } catch (_) {
+        setTimeout(() => connectHudStream(url), 2500);
+        return;
+      }
+
+      es.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          handleHudPayload(data);
+        } catch (_) {}
+      };
+
+      es.onerror = () => {
+        es.close();
+        setTimeout(() => connectHudStream(url), 2500);
+      };
+    }
+    connectHudStream();
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "1") {
+        setState("listening");
+        setSubtitle("Квантум: слушаю вас, сэр...");
+      } else if (e.key === "2") {
+        setState("thinking");
+        setSubtitle("Анализирую контекст и задачи...");
+      } else if (e.key === "3") {
+        setState("speaking");
+        setAudioLevel(0.7);
+        setSubtitle("Системы OpenJarvis работают в штатном режиме.");
+      } else if (e.key === "4") {
+        setState("executing");
+        setSubtitle("Выполняю команду в окружении...");
+      } else if (e.key === "5") {
+        setState("idle");
+        setSubtitle("");
+      } else if (e.key === "0" || e.key.toLowerCase() === "m") {
+        toggleHardwareMic();
+      }
+    });
+  </script>
+</body>
+</html>

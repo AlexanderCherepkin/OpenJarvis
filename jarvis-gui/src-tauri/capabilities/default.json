@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Default capabilities for JARVIS HUD",
+  "windows": ["hud"],
+  "permissions": ["core:default"]
+}
